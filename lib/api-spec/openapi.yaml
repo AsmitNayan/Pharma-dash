@@ -3,20 +3,30 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Pharmacy Management System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: medicines
+    description: Medicine management
+  - name: sales
+    description: Sales and billing
+  - name: alerts
+    description: Inventory alerts
+  - name: dashboard
+    description: Dashboard summaries
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +34,199 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Admin login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /medicines:
+    get:
+      operationId: getMedicines
+      tags: [medicines]
+      summary: Get all medicines
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of medicines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Medicine"
+    post:
+      operationId: createMedicine
+      tags: [medicines]
+      summary: Add a new medicine
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMedicineBody"
+      responses:
+        "201":
+          description: Medicine created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+
+  /medicines/{id}:
+    get:
+      operationId: getMedicine
+      tags: [medicines]
+      summary: Get a single medicine
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Medicine found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateMedicine
+      tags: [medicines]
+      summary: Update a medicine
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMedicineBody"
+      responses:
+        "200":
+          description: Medicine updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Medicine"
+    delete:
+      operationId: deleteMedicine
+      tags: [medicines]
+      summary: Delete a medicine
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Medicine deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /sales:
+    post:
+      operationId: createSale
+      tags: [sales]
+      summary: Create a sale and reduce stock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSaleBody"
+      responses:
+        "201":
+          description: Sale created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sale"
+        "400":
+          description: Insufficient stock or bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      operationId: getSales
+      tags: [sales]
+      summary: Get recent sales
+      responses:
+        "200":
+          description: List of recent sales
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SaleWithMedicine"
+
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: Get low stock and expiry alerts
+      responses:
+        "200":
+          description: Alerts summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertsResponse"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +234,156 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    LoginBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required: [username, password]
+
+    LoginResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        username:
+          type: string
+      required: [success, message, username]
+
+    Medicine:
+      type: object
+      properties:
+        medicine_id:
+          type: integer
+        name:
+          type: string
+        price:
+          type: number
+        quantity:
+          type: integer
+        expiry_date:
+          type: string
+        status:
+          type: string
+          enum: [normal, low_stock, expiring_soon, expired]
+      required: [medicine_id, name, price, quantity, expiry_date, status]
+
+    CreateMedicineBody:
+      type: object
+      properties:
+        name:
+          type: string
+        price:
+          type: number
+        quantity:
+          type: integer
+        expiry_date:
+          type: string
+      required: [name, price, quantity, expiry_date]
+
+    UpdateMedicineBody:
+      type: object
+      properties:
+        name:
+          type: string
+        price:
+          type: number
+        quantity:
+          type: integer
+        expiry_date:
+          type: string
+
+    CreateSaleBody:
+      type: object
+      properties:
+        medicine_id:
+          type: integer
+        quantity_sold:
+          type: integer
+      required: [medicine_id, quantity_sold]
+
+    Sale:
+      type: object
+      properties:
+        sale_id:
+          type: integer
+        medicine_id:
+          type: integer
+        quantity_sold:
+          type: integer
+        total_price:
+          type: number
+        sale_date:
+          type: string
+      required: [sale_id, medicine_id, quantity_sold, total_price, sale_date]
+
+    SaleWithMedicine:
+      type: object
+      properties:
+        sale_id:
+          type: integer
+        medicine_name:
+          type: string
+        quantity_sold:
+          type: integer
+        total_price:
+          type: number
+        sale_date:
+          type: string
+      required: [sale_id, medicine_name, quantity_sold, total_price, sale_date]
+
+    AlertsResponse:
+      type: object
+      properties:
+        low_stock:
+          type: array
+          items:
+            $ref: "#/components/schemas/Medicine"
+        expiring_soon:
+          type: array
+          items:
+            $ref: "#/components/schemas/Medicine"
+        expired:
+          type: array
+          items:
+            $ref: "#/components/schemas/Medicine"
+      required: [low_stock, expiring_soon, expired]
+
+    DashboardSummary:
+      type: object
+      properties:
+        total_medicines:
+          type: integer
+        low_stock_count:
+          type: integer
+        expiring_soon_count:
+          type: integer
+        expired_count:
+          type: integer
+        total_sales_today:
+          type: number
+        total_sales_count:
+          type: integer
+      required: [total_medicines, low_stock_count, expiring_soon_count, expired_count, total_sales_today, total_sales_count]
+
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required: [detail]
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required: [success, message]
